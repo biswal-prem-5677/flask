@@ -239,6 +239,23 @@ class TestStreaming:
         rv = client.get("/?name=World")
         assert rv.data == b"Hello World!"
 
+    def test_streaming_with_context_when_view_aborts(self, app, client):
+        teardown_called = []
+
+        @app.teardown_request
+        def record_teardown(exc):
+            teardown_called.append(exc)
+
+        @app.route("/")
+        def index():
+            flask.stream_with_context(iter("abc"))
+            flask.abort(400)
+
+        rv = client.get("/")
+        assert rv.status_code == 400
+        assert len(teardown_called) == 1
+        assert not flask.has_request_context()
+
     def test_streaming_with_context_as_decorator(self, app, client):
         @app.route("/")
         def index():
