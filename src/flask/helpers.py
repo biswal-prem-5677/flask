@@ -130,9 +130,14 @@ def stream_with_context(
                 " context is active, such as in a view function."
             )
 
-        with ctx:
-            yield None  # type: ignore[misc]
+        # Capture the context before yielding, but push it only when the
+        # response is iterated. Otherwise, a view that creates a stream and
+        # then raises would leave the context pushed after the request ends.
+        # The context must be pushed after this yield so async views keep the
+        # correct event loop in their ContextVar state.
+        yield None  # type: ignore[misc]
 
+        with ctx:
             try:
                 yield from gen
             finally:
